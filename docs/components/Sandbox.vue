@@ -81,6 +81,9 @@ onMounted(async () => {
 })
 
 useEventListener('resize', () => {
+	// `sketch` is only set once p5 has mounted; a resize before then (or while
+	// the module is still loading) would otherwise throw on `.canvas`.
+	if (!sketch) return
 	sketch.canvas.width = window.innerWidth
 	sketch.canvas.height = window.innerHeight
 	sketch.resizeCanvas(window.innerWidth, window.innerHeight)
