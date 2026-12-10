@@ -6,5 +6,7 @@ export default defineConfig({
 	test: {
 		environment: 'node',
 		include: ['test/**/*.test.ts'],
+		// linearly's ESM imports its modules without extensions, which Node alone does not resolve.
+		server: {deps: {inline: ['linearly']}},
 	},
 })
