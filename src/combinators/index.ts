@@ -4,18 +4,17 @@ import {
 	Observable,
 } from 'rxjs'
 
-import {GlyphedObservable, Glyphs, withGlyph} from '../types.js'
+import {GlyphedObservable, glyphOf, Glyphs, withGlyph} from '../types.js'
 
-function readGlyph(o: Observable<unknown>): Glyphs | undefined {
-	return (o as Partial<GlyphedObservable<unknown>>).glyph
-}
-
-function mergeGlyphs(sources: readonly Observable<unknown>[]): Glyphs {
+function mergeGlyphs(
+	sources: readonly Observable<unknown>[],
+	separator = ', '
+): Glyphs {
 	return sources
-		.map(readGlyph)
+		.map(glyphOf)
 		.filter((v): v is Glyphs => !!v)
 		.reduce<Glyphs>(
-			(seq, glyph) => (seq.length === 0 ? glyph : [...seq, ', ', ...glyph]),
+			(seq, glyph) => (seq.length === 0 ? glyph : [...seq, separator, ...glyph]),
 			[]
 		)
 }
@@ -80,4 +79,54 @@ export function cascade(
 		return () => subs.forEach(s => s.unsubscribe())
 	})
 	return withGlyph(obs, mergeGlyphs(sources))
+}
+
+/**
+ * Bangs when the given sources have fired one after another, from first to
+ * last, with nothing else of them in between: keys pressed in turn, as `g`
+ * then `g`, or a code entered on a gamepad. Firing out of turn starts over
+ * (from the second, if it was the first that fired). Sources are events
+ * (bangs) rather than held states: for those, see {@link cascade}.
+ *
+ * @param sources  What fires, in the order it has to.
+ * @param withinMs How long there may be between one and the next. Unlimited by default.
+ */
+export function sequence(
+	sources: readonly Observable<unknown>[],
+	withinMs = Infinity
+): GlyphedObservable<void> {
+	if (sources.length === 0) throw new Error('Zero-length sources')
+	const obs = new Observable<void>(sub => {
+		let next = 0
+		let last = -Infinity
+
+		const fired = (source: Observable<unknown>) => {
+			const now = Date.now()
+			const inTime = next === 0 || now - last <= withinMs
+			if (inTime && sources[next] === source) {
+				next++
+			} else {
+				// Out of turn, or too late: it starts over, with this one if
+				// it is what the sequence starts with.
+				next = sources[0] === source ? 1 : 0
+			}
+			last = now
+			if (next === sources.length) {
+				next = 0
+				sub.next()
+			}
+		}
+
+		// The same source can be at several places, as `g` then `g`: it is
+		// listened to once, and taken as the place that is waited for.
+		const subs = [...new Set(sources)].map(source =>
+			source.subscribe({
+				next: () => fired(source),
+				error: err => sub.error(err),
+			})
+		)
+
+		return () => subs.forEach(s => s.unsubscribe())
+	})
+	return withGlyph(obs, mergeGlyphs(sources, ' → '))
 }

@@ -1,12 +1,26 @@
 import {mat2d, vec2} from 'linearly'
 import {isEqual} from 'lodash-es'
-import {Observable, share} from 'rxjs'
-import {distinctUntilChanged, filter, map, scan} from 'rxjs/operators'
+import {defer, isObservable, Observable, share} from 'rxjs'
+import {
+	distinctUntilChanged,
+	filter,
+	map,
+	scan,
+	startWith,
+} from 'rxjs/operators'
 
 import {GlyphedObservable, withGlyph} from './types.js'
-import {cancelEventBehavior, EventOptions} from './utils.js'
+import {cancelEventBehavior, EventOptions, singleton} from './utils.js'
 
 export type PointerTarget = Document | HTMLElement | SVGElement | string
+
+/**
+ * Where pointer events come from: an element (or a selector for one, looked
+ * up when subscribed to), or a stream of pointer events itself, so that what
+ * narrows one, as {@link pen} or {@link button} does, can be read from in turn:
+ * `Pointer.position(Pointer.pen(el))` is where the pen is.
+ */
+export type PointerSource = PointerTarget | Observable<PointerEvent>
 
 export type PointerButton =
 	| number
@@ -24,10 +38,14 @@ interface PressedOptions extends EventOptions {
 
 interface PositionOptions extends EventOptions {
 	coordinate?: 'client' | 'offset'
+	/**
+	 * The element `'offset'` coordinates are relative to. Defaults to the
+	 * target, where that is an element.
+	 */
+	origin?: HTMLElement
 }
 
 interface DragOptions extends PressedOptions, PositionOptions {
-	origin?: HTMLElement
 	selector?: string
 }
 
@@ -82,10 +100,52 @@ function resolveTarget(target: PointerTarget): Exclude<PointerTarget, string> {
 	return dom
 }
 
-const eventCache = new WeakMap<object, Observable<PointerEvent>>()
+/** The element a source is, if it is one: looked up now, so call it when subscribed to. */
+function domOf(source: PointerSource): Exclude<PointerTarget, string> | null {
+	return isObservable(source) ? null : resolveTarget(source)
+}
 
-function events(target: PointerTarget = document): Observable<PointerEvent> {
-	const dom = resolveTarget(target)
+/** A place on the page, relative to `origin` where `'offset'` is asked for. */
+function placeOf(
+	e: PointerEvent,
+	opts: PositionOptions | undefined,
+	dom: Exclude<PointerTarget, string> | null
+): vec2 {
+	if (opts?.coordinate !== 'offset') return [e.clientX, e.clientY]
+	const origin = opts.origin ?? dom
+	if (!origin || !('getBoundingClientRect' in origin)) {
+		return [e.clientX, e.clientY]
+	}
+	const {left, top} = origin.getBoundingClientRect()
+	return [e.clientX - left, e.clientY - top]
+}
+
+/**
+ * Keeps the pointer's events coming to what it went down on, wherever it
+ * goes. A pointer that is no longer there (a synthetic event, one already
+ * let go of) cannot be captured, which is no reason to end the drag.
+ */
+function capture(e: PointerEvent) {
+	try {
+		;(e.target as Partial<Element> | null)?.setPointerCapture?.(e.pointerId)
+	} catch {
+		// It is dragged all the same, as far as its events come here.
+	}
+}
+
+function events(source: PointerSource = document): Observable<PointerEvent> {
+	if (isObservable(source)) return source
+	// A selector is looked up when subscribed to, not when asked for: what it
+	// names may not be on the page yet.
+	if (typeof source === 'string') return defer(() => eventsOf(resolveTarget(source)))
+	return eventsOf(source)
+}
+
+function eventsOf(dom: Exclude<PointerTarget, string>): Observable<PointerEvent> {
+	const eventCache = singleton(
+		'pointer',
+		() => new WeakMap<object, Observable<PointerEvent>>()
+	)
 	const cached = eventCache.get(dom)
 	if (cached) return cached
 
@@ -107,12 +167,17 @@ function events(target: PointerTarget = document): Observable<PointerEvent> {
 	return stream
 }
 
-export function all(target: PointerTarget = document) {
+export function all(target: PointerSource = document) {
 	return events(target)
 }
 
+/**
+ * Emits `true` while the pointer is down, `false` otherwise. It is a state
+ * rather than an event, so each subscriber is told `false` at once, on
+ * subscribing: what it gates works from the start.
+ */
 export function pressed(
-	target: PointerTarget = document,
+	target: PointerSource = document,
 	opts?: PressedOptions
 ): GlyphedObservable<boolean> {
 	const obs = events(target).pipe(
@@ -131,31 +196,30 @@ export function pressed(
 			return false
 		}),
 		filter((v): v is boolean => v !== null),
+		startWith(false),
 		distinctUntilChanged()
 	)
 	return withGlyph(obs, GLYPH)
 }
 
 export function position(
-	target: PointerTarget = document,
+	target: PointerSource = document,
 	opts?: PositionOptions
 ): GlyphedObservable<vec2> {
-	const dom = resolveTarget(target)
-	const obs = events(dom).pipe(
-		map(e => {
-			cancelEventBehavior(e, opts)
-			if (opts?.coordinate === 'offset' && dom instanceof HTMLElement) {
-				const {left, top} = dom.getBoundingClientRect()
-				return [e.clientX - left, e.clientY - top] as vec2
-			}
-			return [e.clientX, e.clientY] as vec2
-		})
-	)
+	const obs = defer(() => {
+		const dom = domOf(target)
+		return events(target).pipe(
+			map(e => {
+				cancelEventBehavior(e, opts)
+				return placeOf(e, opts, dom)
+			})
+		)
+	})
 	return withGlyph(obs, GLYPH)
 }
 
 export function pressure(
-	target: PointerTarget = document
+	target: PointerSource = document
 ): GlyphedObservable<number> {
 	const obs = events(target).pipe(
 		map(e => e.pressure),
@@ -165,7 +229,7 @@ export function pressure(
 }
 
 export function twist(
-	target: PointerTarget = document
+	target: PointerSource = document
 ): GlyphedObservable<number> {
 	const obs = events(target).pipe(
 		map(e => e.twist),
@@ -175,7 +239,7 @@ export function twist(
 }
 
 export function tilt(
-	target: PointerTarget = document
+	target: PointerSource = document
 ): GlyphedObservable<vec2> {
 	const obs = events(target).pipe(
 		map(e => [e.tiltX, e.tiltY] as vec2),
@@ -185,7 +249,7 @@ export function tilt(
 }
 
 export function size(
-	target: PointerTarget = document
+	target: PointerSource = document
 ): GlyphedObservable<vec2> {
 	const obs = events(target).pipe(
 		map(e => [e.width, e.height] as vec2),
@@ -194,31 +258,49 @@ export function size(
 	return withGlyph(obs, GLYPH)
 }
 
+/**
+ * How many pointers are down. A state, so each subscriber is told `0` at
+ * once, and counts for itself from there.
+ */
 export function pointerCount(
-	target: PointerTarget = document
+	target: PointerSource = document
 ): GlyphedObservable<number> {
-	const pointers = new Set<number>()
-	const obs = events(target).pipe(
-		filter(e => e.type !== 'pointermove'),
-		map(e => {
-			if (e.type === 'pointerdown') pointers.add(e.pointerId)
-			else pointers.delete(e.pointerId)
-			return pointers.size
-		}),
-		distinctUntilChanged()
-	)
+	const obs = defer(() => {
+		const pointers = new Set<number>()
+		return events(target).pipe(
+			filter(e => e.type !== 'pointermove' && e.type !== 'contextmenu'),
+			map(e => {
+				if (e.type === 'pointerdown') pointers.add(e.pointerId)
+				else pointers.delete(e.pointerId)
+				return pointers.size
+			}),
+			startWith(0),
+			distinctUntilChanged()
+		)
+	})
 	return withGlyph(obs, GLYPH)
 }
 
 export function withPointerCount(
 	count: number,
-	target: PointerTarget = document,
+	target: PointerSource = document,
 	opts?: EventOptions
 ): GlyphedObservable<WithPointerCountData> {
+	// What is down is kept by each subscription, not by the stream: two that
+	// listen at different times would otherwise count into the same map.
+	const obs = defer(() => withPointerCountOf(count, target, opts))
+	return withGlyph(obs, GLYPH)
+}
+
+function withPointerCountOf(
+	count: number,
+	target: PointerSource,
+	opts?: EventOptions
+): Observable<WithPointerCountData> {
 	const pointers = new Map<number, PointerEvent>()
 	let prev = 0
 
-	const obs = events(target).pipe(
+	return events(target).pipe(
 		map((e): WithPointerCountData | null => {
 			if (e.type === 'pointerdown' || e.type === 'pointermove') {
 				pointers.set(e.pointerId, e)
@@ -241,19 +323,24 @@ export function withPointerCount(
 		}),
 		filter((v): v is WithPointerCountData => v !== null)
 	)
-	return withGlyph(obs, GLYPH)
 }
 
 export function drag(
-	target: PointerTarget = document,
+	target: PointerSource = document,
 	opts?: DragOptions
 ): GlyphedObservable<DragData> {
-	const dom = resolveTarget(target)
+	// Whether it is dragging, and from where, is kept by each subscription.
+	const obs = defer(() => dragOf(target, opts))
+	return withGlyph(obs, GLYPH)
+}
+
+function dragOf(target: PointerSource, opts?: DragOptions): Observable<DragData> {
+	const dom = domOf(target)
 	let dragging = false
 	let start = vec2.zero
 	let prev = vec2.zero
 
-	const obs = events(dom).pipe(
+	return events(target).pipe(
 		map((e): DragData | null => {
 			cancelEventBehavior(e, opts)
 
@@ -262,24 +349,14 @@ export function drag(
 				if (!t.matches(opts.selector)) return null
 			}
 
-			let current: vec2 = [e.clientX, e.clientY]
-			if (opts?.coordinate === 'offset') {
-				const origin = opts?.origin ?? dom
-				const {left, top} =
-					origin instanceof HTMLElement
-						? origin.getBoundingClientRect()
-						: {left: 0, top: 0}
-				current = vec2.sub(current, [left, top])
-			}
+			const current = placeOf(e, opts, dom)
 
 			let type: DragData['type'] | undefined
 			let delta = vec2.zero
 
 			if (e.type === 'pointerdown') {
 				if (!matchesButton(e, opts?.button)) return null
-				if (opts?.pointerCapture ?? true) {
-					;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-				}
+				if (opts?.pointerCapture ?? true) capture(e)
 				type = 'down'
 				start = current
 				dragging = true
@@ -304,11 +381,10 @@ export function drag(
 		}),
 		filter((v): v is DragData => v !== null)
 	)
-	return withGlyph(obs, GLYPH)
 }
 
 export function down(
-	target: PointerTarget = document,
+	target: PointerSource = document,
 	opts?: EventOptions
 ): GlyphedObservable<void> {
 	const obs = events(target).pipe(
@@ -321,7 +397,7 @@ export function down(
 }
 
 export function up(
-	target: PointerTarget = document,
+	target: PointerSource = document,
 	opts?: EventOptions
 ): GlyphedObservable<void> {
 	const obs = events(target).pipe(
@@ -335,7 +411,7 @@ export function up(
 
 export function button(
 	name: number | 'primary' | 'secondary' | 'left' | 'middle' | 'right',
-	target: PointerTarget = document
+	target: PointerSource = document
 ): GlyphedObservable<PointerEvent> {
 	const idx =
 		typeof name === 'number' ? name : (ButtonNameToIndex.get(name) ?? 0)
@@ -351,7 +427,7 @@ export function button(
 
 export function pointerType(
 	type: 'mouse' | 'pen' | 'touch',
-	target: PointerTarget = document,
+	target: PointerSource = document,
 	opts?: EventOptions
 ): GlyphedObservable<PointerEvent> {
 	const obs = events(target).pipe(
@@ -364,16 +440,16 @@ export function pointerType(
 	return withGlyph(obs, GLYPH)
 }
 
-export const mouse = (target?: PointerTarget) => pointerType('mouse', target)
-export const pen = (target?: PointerTarget) => pointerType('pen', target)
-export const touch = (target?: PointerTarget) => pointerType('touch', target)
+export const mouse = (target?: PointerSource) => pointerType('mouse', target)
+export const pen = (target?: PointerSource) => pointerType('pen', target)
+export const touch = (target?: PointerSource) => pointerType('touch', target)
 
 export function scroll(
 	target: PointerTarget = document,
 	opts?: EventOptions
 ): GlyphedObservable<vec2> {
-	const dom = resolveTarget(target)
 	const obs = new Observable<vec2>(sub => {
+		const dom = resolveTarget(target)
 		const handler = ((e: WheelEvent) => {
 			cancelEventBehavior(e, opts)
 			if (e.ctrlKey) return
@@ -389,8 +465,8 @@ export function pinch(
 	target: PointerTarget = document,
 	opts?: EventOptions
 ): GlyphedObservable<number> {
-	const dom = resolveTarget(target)
 	const obs = new Observable<number>(sub => {
+		const dom = resolveTarget(target)
 		const handler = ((e: WheelEvent) => {
 			cancelEventBehavior(e, opts)
 			if (!e.ctrlKey) return
@@ -403,7 +479,7 @@ export function pinch(
 }
 
 export function gestureTransform(
-	target: PointerTarget = document,
+	target: PointerSource = document,
 	opts?: EventOptions
 ): GlyphedObservable<GestureTransformData> {
 	const initial: GestureTransformData = {
@@ -438,7 +514,9 @@ export function gestureTransform(
 					[prevPoints[0], currentPoints[0]],
 					[prevPoints[1], currentPoints[1]]
 				)
-				if (!delta) throw new Error('Invalid delta')
+				// Two fingers on the same spot say nothing of how they moved:
+				// wait for the next move rather than ending the stream.
+				if (!delta) return state
 				return {
 					points: currentPoints,
 					justStarted: false,

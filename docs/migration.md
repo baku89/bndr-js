@@ -106,29 +106,25 @@ Gamepad.button('a').pipe(rising()).subscribe(jump)
 
 `merge` / `combineLatest` from `bndr-js/combinators` are glyph-preserving drop-ins for the same-named RxJS exports. `and` / `or` were dropped — compose them from `combineLatest` as above.
 
-## Two patterns without a direct operator
+## Two patterns that read differently
 
-A couple of old methods have no one-to-one RxJS operator. Express them inline:
-
-### `.while(gate)` → gate with `withLatestFrom`
+### `.while(gate)` → `gate`
 
 ```ts
 // 0.x: pass scroll through only while alt is NOT pressed
 scroll.map(vec2.negate).while(altPressed.not(), false)
 
 // 1.0
-import {filter, map, startWith, withLatestFrom} from 'rxjs'
-
-// `Keyboard.pressed` only fires on key events, so seed `false`.
-const altPressed = Keyboard.pressed('option').pipe(startWith(false))
+import {gate} from 'bndr-js/operators'
+import {map} from 'rxjs'
 
 scroll.pipe(
   map(vec2.negate),
-  withLatestFrom(altPressed),
-  filter(([, alt]) => !alt),
-  map(([v]) => v)
+  gate(Keyboard.pressed('option'), {invert: true})
 )
 ```
+
+Held states (`Keyboard.pressed`, `Pointer.pressed`, `Gamepad.button`, …) tell each subscriber how they stand at once, so `withLatestFrom` and `combineLatest` work with them from the start, with no `startWith` to seed.
 
 ### `.stash(trigger)` → sample-and-hold with `BehaviorSubject`
 
@@ -161,7 +157,28 @@ modalEl.addEventListener('keydown', e => {
 }, {capture: true})
 ```
 
-- Events targeting an `<input>` are skipped, as before.
+- Events targeting an `<input>`, a `<textarea>`, a `<select>` or anything `contenteditable` are skipped: keys pressed there are text.
+- A key or a shortcut can be written any way it was before (`Cmd + S`, `⌘+s`, `s+command`); `Keyboard.normalize(combo)` gives the one way it is written.
+- On Apple, the Control key is `control` (`⌃`), a key of its own, and `ctrl` stays an alias of the primary modifier (Command).
+- `Keyboard.held(combo)` is the held state of a shortcut, `Keyboard.pressedKeys()` the keys held as they change, and `Keyboard.glyph(combo)` its glyphs without subscribing.
+- The keyboard is one per page, shared by every copy of the library, and repairs its set of held keys when a keyup is lost. See the README.
+
+## MIDI
+
+- `Midi.note(channel, n)` read control change `n`, not a note. It is now `Midi.controlChange(channel, controller)`; `note` remains as a deprecated alias.
+- Keys of a MIDI keyboard are `Midi.noteOn(channel?, note?)`, `Midi.noteOff(channel?, note?)` and the held state `Midi.pressed(channel, note)`. `Midi.pitchBend(channel)`, `Midi.programChange(channel)` and `Midi.messages()` (every message, parsed) are there too.
+- Devices plugged in later are listened to. Where MIDI is unavailable or not allowed, a source is only silent.
+
+## Pointer
+
+- Every function takes a stream of pointer events in place of an element, so the filters compose: `Pointer.position(Pointer.pen(el))`, `Pointer.drag(Pointer.button('right', el))`.
+- A selector is looked up when subscribed to, not when the source is created.
+- `drag`, `pointerCount` and `withPointerCount` keep their state per subscription.
+
+## Gamepad
+
+- `Gamepad.button(name)` is a held state that tells how it stands on subscribing. `Gamepad.buttons()` is every button of every pad, for capturing one.
+- The sticks of a pad with no profile are `'left'` and `'right'`, as its buttons are named, and `Gamepad.axis(0)` is the stick numbered 0 rather than any stick.
 
 ## Icons → glyphs
 

@@ -31,7 +31,7 @@ Potential use cases:
 
 - 👆 Pointer (mouse, stylus, touch) — all `PointerEvent` parameters (pressure, tilt, multi-touch)
 - ⌨️ Keyboard
-- 🎹 MIDI — CC and velocity
+- 🎹 MIDI — notes, control changes, pitch bend, devices plugged in later
 - 🎮 Gamepad — vendor-specific button names (JoyCon, PS5, Xbox)
 
 ## Install
@@ -65,8 +65,9 @@ Pointer.position()
 Keyboard.shortcut('shift+c').subscribe(() => console.log('shift+c'))
 Keyboard.pressed('a').subscribe(p => console.log(`Key 'a' ${p ? 'down' : 'up'}`))
 
-// MIDI velocity from channel 0, note 50.
-Midi.note(0, 50).subscribe(v => console.log('MIDI #50: %d', v))
+// A MIDI knob (control change 7 on channel 0), and a key of a MIDI keyboard.
+Midi.controlChange(0, 7).subscribe(v => console.log('CC 7: %d', v))
+Midi.noteOn(0, 60).subscribe(({velocity}) => console.log('C4: %d', velocity))
 
 // Gamepad analog stick.
 Gamepad.axis(0).subscribe(([x, y]) => console.log('Axis 0: [%f, %f]', x, y))
@@ -85,6 +86,37 @@ Keyboard.shortcut('cmd+s')
 	.subscribe(save)
 ```
 
+## State and events
+
+A source is either a **state** (`Keyboard.pressed`, `Keyboard.held`, `Pointer.pressed`, `Pointer.pointerCount`, `Gamepad.button`, `Gamepad.devices`, `Midi.pressed`) or an **event** (`Keyboard.shortcut`, `Pointer.down`, `Midi.noteOn`, …). A state tells each subscriber how it stands right when it subscribes, then each change, so anything gated by it works from the start — and again after resubscribing, as on a hot reload. `rising()` and `falling()` turn a state into events, and take the first value only as where it starts: a key already held when you subscribe does not count as pressed.
+
+```ts
+import {autoRepeat, gate, multiPress, rising, toggle} from 'bndr-js/operators'
+import {sequence} from 'bndr-js/combinators'
+
+// Pan with the wheel, unless Option is held.
+Pointer.scroll().pipe(gate(Keyboard.pressed('option'), {invert: true}))
+
+// Nudge once when tapped, and keep nudging while held.
+Gamepad.button('right').pipe(autoRepeat(50, 400)).subscribe(nudge)
+
+// A double press, a toggle, and keys pressed in turn.
+Keyboard.shortcut('space').pipe(multiPress(2, 300)).subscribe(reset)
+Keyboard.shortcut('g').pipe(toggle()).subscribe(showGrid)
+sequence([Keyboard.shortcut('g'), Keyboard.shortcut('d')]).subscribe(duplicate)
+
+// Only the pen: where it is, and a drag of it.
+const pen = Pointer.pen(canvas)
+Pointer.position(pen)
+Pointer.drag(pen)
+```
+
+## One keyboard per page
+
+What listens to a device is created once per page and kept on `globalThis`, however many copies of the library a bundler ends up with (a dependency that bundles its own, a module replaced by hot reload). Two copies would otherwise each keep their own idea of which keys are held, and claim keys from one another. The listeners are removed when nothing is subscribed, and put back on the next subscription.
+
+Shortcuts match the set of held keys exactly, so the keyboard repairs that set whenever a keyup is lost: from the modifier state of every key, pointer and wheel event, on window blur / focus and page hide, when a keyup lands in a text field or was claimed by another handler, when a native `alert` / `confirm` / `prompt` returns, and for a key that stopped repeating long ago. `Keyboard.releaseAll()` does the same by hand.
+
 ## Tree-shakable subpath imports
 
 Each device and operator group is also published as a subpath, so bundlers can drop unused devices entirely:
@@ -97,7 +129,7 @@ import {merge} from 'bndr-js/combinators'
 
 ## Glyph metadata
 
-Sources return a `GlyphedObservable<T>` — an `Observable<T>` with a `glyph: Glyphs` property describing the input visually. Each glyph is either an iconify reference or a text literal, so a sequence like `[⌘, "S"]` can mix iconography with letter characters. Useful for "press cmd+S to save" tooltips and command palettes. Once you `pipe()` through arbitrary RxJS operators, the glyph is dropped and the result is a plain `Observable`. The glyph-aware combinators in `bndr-js/combinators` (`merge`, `combineLatest`, `cascade`) join the glyphs of their inputs and shadow the same-named RxJS exports when both are imported.
+Sources return a `GlyphedObservable<T>` — an `Observable<T>` with a `glyph: Glyphs` property describing the input visually. Each glyph is either an iconify reference or a text literal, so a sequence like `[⌘, "S"]` can mix iconography with letter characters. Useful for "press cmd+S to save" tooltips and command palettes. Once you `pipe()` through arbitrary RxJS operators, the glyph is dropped and the result is a plain `Observable`. The input-specific operators in `bndr-js/operators` (`rising`, `falling`, `toggle`, `gate`, `longPress`, `autoRepeat`, `multiPress`) describe the same input as their source, so they keep its glyph. The glyph-aware combinators in `bndr-js/combinators` (`merge`, `combineLatest`, `cascade`, `sequence`) join the glyphs of their inputs and shadow the same-named RxJS exports when both are imported. `Keyboard.glyph('cmd+s')` and `Gamepad.glyph('a')` give the glyphs without subscribing to anything.
 
 ```ts
 const s = Keyboard.shortcut('cmd+s')

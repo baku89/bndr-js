@@ -1,54 +1,56 @@
-import {Observable, OperatorFunction, pipe} from 'rxjs'
-import {filter, map, scan} from 'rxjs/operators'
+import {OperatorFunction, pipe} from 'rxjs'
+import {filter, map, scan, startWith} from 'rxjs/operators'
 
-import {GlyphedObservable, withGlyph} from '../types.js'
+import {preserveGlyph} from '../types.js'
 
-/**
- * Wraps an operator so that, if the source is a {@link GlyphedObservable}, the
- * resulting stream keeps the same glyph. Unlike arbitrary RxJS operators which
- * drop the glyph, the input-specific edge operators below describe the *same*
- * input as their source (e.g. a button press), so the glyph should survive.
- */
-function preserveGlyph<T, R>(
-	op: OperatorFunction<T, R>
-): OperatorFunction<T, R> {
-	return (source: Observable<T>) => {
-		const result = op(source)
-		const glyph = (source as Partial<GlyphedObservable<T>>).glyph
-		return glyph ? withGlyph(result, glyph) : result
-	}
-}
+const NONE = Symbol('none')
 
-/**
- * Bangs at the moment the upstream value transitions from falsy to truthy.
- * Preserves the source glyph.
- */
-export function rising<T>(): OperatorFunction<T, void> {
+/** Bangs when two values in a row are as `edge` says: the first only says where it starts. */
+function edge<T>(
+	is: (prev: T, curr: T) => boolean
+): OperatorFunction<T, void> {
 	return preserveGlyph(
 		pipe(
-			scan((acc, curr) => ({prev: acc.curr, curr}), {
-				prev: undefined as T | undefined,
-				curr: undefined as T | undefined,
-			}),
-			filter(({prev, curr}) => !prev && !!curr),
+			scan(
+				(acc, curr) => ({prev: acc.curr, curr}),
+				{prev: NONE, curr: NONE} as {prev: T | typeof NONE; curr: T | typeof NONE}
+			),
+			filter(({prev, curr}) => prev !== NONE && is(prev as T, curr as T)),
 			map((): void => undefined)
 		)
 	)
 }
 
 /**
+ * Bangs at the moment the upstream value transitions from falsy to truthy.
+ * The first value only says how it stands, and is no transition: a state
+ * that is already truthy when subscribed to (a key held while a component
+ * that listens to it mounts) does not bang until it has gone falsy and come
+ * back. Preserves the source glyph.
+ */
+export function rising<T>(): OperatorFunction<T, void> {
+	return edge<T>((prev, curr) => !prev && !!curr)
+}
+
+/**
  * Bangs at the moment the upstream value transitions from truthy to falsy.
- * Preserves the source glyph.
+ * As with {@link rising}, the first value is no transition. Preserves the
+ * source glyph.
  */
 export function falling<T>(): OperatorFunction<T, void> {
+	return edge<T>((prev, curr) => !!prev && !curr)
+}
+
+/**
+ * Flips between `false` and `true` each time the upstream emits, starting
+ * from `initial`, which each subscriber is told at once: a press that turns
+ * something on, and the next that turns it off. Preserves the source glyph.
+ */
+export function toggle<T>(initial = false): OperatorFunction<T, boolean> {
 	return preserveGlyph(
 		pipe(
-			scan((acc, curr) => ({prev: acc.curr, curr}), {
-				prev: undefined as T | undefined,
-				curr: undefined as T | undefined,
-			}),
-			filter(({prev, curr}) => !!prev && !curr),
-			map((): void => undefined)
+			scan(on => !on, initial),
+			startWith(initial)
 		)
 	)
 }

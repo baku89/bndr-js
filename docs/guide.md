@@ -59,7 +59,7 @@ It's dropped the moment you `pipe()` through any plain RxJS operator (the result
 ## Combinators
 
 ```ts
-import {merge, combineLatest, cascade} from 'bndr-js/combinators'
+import {merge, combineLatest, cascade, sequence} from 'bndr-js/combinators'
 
 // Either source fires.
 merge(Keyboard.shortcut('cmd+s'), Gamepad.button('a').pipe(rising()))
@@ -73,6 +73,9 @@ cascade(
   Keyboard.pressed('b'),
   Keyboard.pressed('c'),
 )
+
+// Events one after another: G, then D.
+sequence([Keyboard.shortcut('g'), Keyboard.shortcut('d')])
 ```
 
 `cascade` is for **ordered held-state combos** — fighting-game inputs, Plover-style sequential gestures, sequenced pedal+key combinations. It is **not** for keyboard shortcuts that involve modifier keys. Use `Keyboard.shortcut('cmd+shift+p')` for those: the dedicated path handles macOS Cmd swallowing, focus loss, and platform-specific key normalization, none of which a DIY cascade can replicate.
@@ -87,15 +90,22 @@ Pointer.scroll()             // GlyphedObservable<vec2>      wheel delta
 Pointer.pinch()              // GlyphedObservable<number>    pinch zoom delta
 
 Keyboard.pressed('a')        // GlyphedObservable<boolean>   held
+Keyboard.held('shift+space') // GlyphedObservable<boolean>   exactly these held
 Keyboard.keydown('a')        // GlyphedObservable<void>      bang per keydown
 Keyboard.shortcut('cmd+s')   // GlyphedObservable<void>      bang on chord
+Keyboard.pressedKeys()       // Observable<ReadonlySet<string>>  keys held, as they change
 
 Gamepad.axis(0)              // GlyphedObservable<vec2>      analog stick
 Gamepad.button('a')          // GlyphedObservable<boolean>   button held
 Gamepad.connected()          // GlyphedObservable<boolean>   any pad connected
 
-Midi.note(channel, note)     // GlyphedObservable<number>    velocity 0–127
-Midi.all()                   // GlyphedObservable<MIDIData>  raw events
+Midi.controlChange(ch, cc)   // GlyphedObservable<number>    knob or fader, 0–127
+Midi.noteOn(ch?, note?)      // GlyphedObservable<{channel, note, velocity}>
+Midi.noteOff(ch?, note?)     // GlyphedObservable<{channel, note, velocity}>
+Midi.pressed(ch, note)       // GlyphedObservable<boolean>   key held
+Midi.pitchBend(ch)           // GlyphedObservable<number>    -1 to 1
+Midi.messages()              // GlyphedObservable<MidiMessage>  every message, parsed
+Midi.all()                   // GlyphedObservable<MIDIData>  raw bytes
 ```
 
 Full list in the [API reference](./api/).

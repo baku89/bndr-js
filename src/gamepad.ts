@@ -1,10 +1,11 @@
 import Case from 'case'
 import {scalar, vec2} from 'linearly'
 import {isEqual} from 'lodash-es'
-import {Observable, share} from 'rxjs'
-import {distinctUntilChanged, filter, map} from 'rxjs/operators'
+import {defer, Observable, share} from 'rxjs'
+import {distinctUntilChanged, filter, map, startWith} from 'rxjs/operators'
 
 import {GlyphedObservable, withGlyph} from './types.js'
+import {singleton} from './utils.js'
 
 export type ButtonName =
 	| number
@@ -72,25 +73,72 @@ const GenericButtonName = [
 	'home',
 ] as const
 
+// The two sticks of the standard layout, as its buttons are named above.
+const GenericAxisName = ['left', 'right'] as const
+
 type GamepadEvent =
 	| {type: 'button'; name: ButtonName; pressed: boolean; id: string}
 	| {type: 'axis'; name: AxisName; value: vec2; id: string}
 	| {type: 'device'; devices: Gamepad[]}
 
-let _events$: Observable<GamepadEvent> | null = null
+/**
+ * What a gamepad reads at one moment. Some browsers hand out the same
+ * `Gamepad` object every frame and change it in place, so what it read the
+ * frame before has to be copied to be compared with.
+ */
+interface Snapshot {
+	readonly gamepad: Gamepad
+	readonly buttons: readonly boolean[]
+	readonly axes: readonly number[]
+}
+
+function connectedGamepads(): Gamepad[] {
+	if (typeof navigator === 'undefined' || !navigator.getGamepads) return []
+	return [...navigator.getGamepads()].filter((g): g is Gamepad => g !== null)
+}
+
+function infoOf(gamepad: Gamepad): GamepadInfo | undefined {
+	return Matchers.find(m => m.match(gamepad))
+}
+
+function buttonNameOf(info: GamepadInfo | undefined, index: number): ButtonName {
+	return info?.buttons?.[index] ?? GenericButtonName[index] ?? index
+}
+
+/** Whether the button called `name` is down on any connected gamepad, as of now. */
+function isButtonDown(name: ButtonName): boolean {
+	return connectedGamepads().some(gamepad => {
+		const info = infoOf(gamepad)
+		if (info?.ignore) return false
+		return gamepad.buttons.some(
+			(button, i) => button.pressed && buttonNameOf(info, i) === name
+		)
+	})
+}
 
 function events(): Observable<GamepadEvent> {
-	return (_events$ ??= new Observable<GamepadEvent>(sub => {
-		let prev = new Map<number, Gamepad>()
+	return singleton('gamepad', createEvents)
+}
+
+function createEvents(): Observable<GamepadEvent> {
+	return new Observable<GamepadEvent>(sub => {
+		let prev = new Map<number, Snapshot>()
 		let raf = 0
 		let stopped = false
 
 		const scan = () => {
 			return new Map(
-				navigator
-					.getGamepads()
-					.filter((g): g is Gamepad => g !== null)
-					.map(g => [g.index, g] as const)
+				connectedGamepads().map(
+					g =>
+						[
+							g.index,
+							{
+								gamepad: g,
+								buttons: g.buttons.map(b => b.pressed),
+								axes: [...g.axes],
+							},
+						] as const
+				)
 			)
 		}
 
@@ -99,30 +147,40 @@ function events(): Observable<GamepadEvent> {
 
 			const curr = scan()
 
-			if (curr.size !== prev.size) {
-				sub.next({type: 'device', devices: [...curr.values()]})
+			if (
+				curr.size !== prev.size ||
+				[...curr.keys()].some(index => !prev.has(index))
+			) {
+				sub.next({
+					type: 'device',
+					devices: [...curr.values()].map(s => s.gamepad),
+				})
 			}
 
 			for (const [index, c] of curr.entries()) {
-				const info = Matchers.find(m => m.match(c))
-				if (info && 'ignore' in info) continue
+				const info = infoOf(c.gamepad)
+				if (info?.ignore) continue
 
 				const p = prev.get(index)
-				if (!p || p === c) continue
+				if (!p) continue
 
-				for (const [i, {pressed}] of c.buttons.entries()) {
-					const prevPressed = p.buttons[i]?.pressed ?? false
+				for (const [i, pressed] of c.buttons.entries()) {
+					const prevPressed = p.buttons[i] ?? false
 					if (pressed === prevPressed) continue
-					const name = info?.buttons?.[i] ?? GenericButtonName[i] ?? i
-					sub.next({type: 'button', name, pressed, id: c.id})
+					sub.next({
+						type: 'button',
+						name: buttonNameOf(info, i),
+						pressed,
+						id: c.gamepad.id,
+					})
 				}
 
 				for (let i = 0; i * 2 < c.axes.length; i++) {
 					const a: vec2 = [p.axes[i * 2], p.axes[i * 2 + 1]]
 					const b: vec2 = [c.axes[i * 2], c.axes[i * 2 + 1]]
 					if (!isEqual(a, b)) {
-						const name = info?.axes?.[i] ?? i
-						sub.next({type: 'axis', name, value: b, id: c.id})
+						const name = info?.axes?.[i] ?? GenericAxisName[i] ?? i
+						sub.next({type: 'axis', name, value: b, id: c.gamepad.id})
 					}
 				}
 			}
@@ -137,15 +195,23 @@ function events(): Observable<GamepadEvent> {
 			stopped = true
 			cancelAnimationFrame(raf)
 		}
-	}).pipe(share()))
+	}).pipe(share())
 }
 
+/**
+ * The gamepads that are connected, each time one comes or goes. A state, so
+ * each subscriber is told which there are at once.
+ */
 export function devices(): GlyphedObservable<Gamepad[]> {
-	const obs = events().pipe(
-		filter(
-			(e): e is Extract<GamepadEvent, {type: 'device'}> => e.type === 'device'
-		),
-		map(e => e.devices)
+	const obs = defer(() =>
+		events().pipe(
+			filter(
+				(e): e is Extract<GamepadEvent, {type: 'device'}> =>
+					e.type === 'device'
+			),
+			map(e => e.devices),
+			startWith(connectedGamepads())
+		)
 	)
 	return withGlyph(obs, [{type: 'iconify', icon: 'solar:gamepad-bold'}])
 }
@@ -166,22 +232,55 @@ function buttonGlyph(name: ButtonName): GlyphedObservable<unknown>['glyph'] {
 	]
 }
 
+/**
+ * Emits `true` while the button is held, `false` otherwise. A state, so each
+ * subscriber is told how it stands at once: what it gates works from the
+ * start. For the moment it goes down, pipe it through `rising()`.
+ */
 export function button(name: ButtonName): GlyphedObservable<boolean> {
-	const obs = events().pipe(
-		filter(
-			(e): e is Extract<GamepadEvent, {type: 'button'}> =>
-				e.type === 'button' && e.name === name
-		),
-		map(e => e.pressed)
+	const obs = defer(() =>
+		events().pipe(
+			filter(
+				(e): e is Extract<GamepadEvent, {type: 'button'}> =>
+					e.type === 'button' && e.name === name
+			),
+			map(e => e.pressed),
+			startWith(isButtonDown(name)),
+			distinctUntilChanged()
+		)
 	)
 	return withGlyph(obs, buttonGlyph(name))
+}
+
+/**
+ * Every button of every gamepad, as it goes down or up: for capturing which
+ * one is pressed, where the name is not known beforehand.
+ */
+export function buttons(): GlyphedObservable<{
+	name: ButtonName
+	pressed: boolean
+	id: string
+}> {
+	const obs = events().pipe(
+		filter(
+			(e): e is Extract<GamepadEvent, {type: 'button'}> => e.type === 'button'
+		),
+		map(({name, pressed, id}) => ({name, pressed, id}))
+	)
+	return withGlyph(obs, [{type: 'iconify', icon: 'solar:gamepad-bold'}])
+}
+
+/** The glyphs of a button, as a source made from it would carry. */
+export function glyph(name: ButtonName): GlyphedObservable<unknown>['glyph'] {
+	return buttonGlyph(name)
 }
 
 export function axis(name?: AxisName | null): GlyphedObservable<vec2> {
 	const obs = events().pipe(
 		filter(
 			(e): e is Extract<GamepadEvent, {type: 'axis'}> =>
-				e.type === 'axis' && (!name || e.name === name)
+				e.type === 'axis' &&
+				(name === undefined || name === null || e.name === name)
 		),
 		map(e => e.value)
 	)
