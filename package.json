@@ -1,6 +1,6 @@
 {
 	"name": "bndr-js",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"description": "RxJS-based composable user input streams (keyboard, pointer, gamepad, MIDI) with glyph metadata",
 	"type": "module",
 	"main": "lib/index.js",
@@ -101,7 +101,7 @@
 	},
 	"dependencies": {
 		"case": "^1.6.3",
-		"linearly": "^0.20.3",
+		"linearly": "^0.39.0",
 		"lodash-es": "^4.17.21"
 	}
 }
