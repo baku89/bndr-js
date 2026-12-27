@@ -43,6 +43,52 @@ describe('a gamepad', () => {
 		expect(collect(Gamepad.button('b')).values).toEqual([false])
 	})
 
+	it('tracks a held button as a pad leaves, returns or is replaced', async () => {
+		const dom = installDom()
+		const Gamepad = await load()
+		const gamepad = pad()
+		gamepad.buttons[0].pressed = true
+		dom.gamepads.push(gamepad)
+		const b = collect(Gamepad.button('b'))
+		const any = collect(Gamepad.buttons())
+
+		dom.frame()
+		dom.gamepads.length = 0
+		dom.frame()
+		expect(b.values).toEqual([true, false])
+		dom.gamepads.push(gamepad)
+		dom.frame()
+		expect(b.values).toEqual([true, false, true])
+		dom.gamepads[0] = pad('Other pad')
+		dom.frame()
+		expect(b.values).toEqual([true, false, true, false])
+		expect(any.values).toEqual([])
+	})
+
+	it('stays held until the last pad releases the button', async () => {
+		const dom = installDom()
+		const Gamepad = await load()
+		const first = pad()
+		const second = {...pad('Xbox'), index: 1}
+		first.buttons[0].pressed = true
+		second.buttons[1].pressed = true
+		dom.gamepads.push(first, second)
+		const b = collect(Gamepad.button('b'))
+		const any = collect(Gamepad.buttons())
+
+		dom.frame()
+		first.buttons[0].pressed = false
+		dom.frame()
+		expect(b.values).toEqual([true])
+		second.buttons[1].pressed = false
+		dom.frame()
+		expect(b.values).toEqual([true, false])
+		expect(any.values).toEqual([
+			{name: 'b', pressed: false, id: 'Generic pad'},
+			{name: 'b', pressed: false, id: 'Xbox'},
+		])
+	})
+
 	it('tells an axis as it moves', async () => {
 		const dom = installDom()
 		const Gamepad = await load()
