@@ -77,7 +77,13 @@ const GenericButtonName = [
 const GenericAxisName = ['left', 'right'] as const
 
 type GamepadEvent =
-	| {type: 'button'; name: ButtonName; pressed: boolean; id: string}
+	| {
+			type: 'button'
+			name: ButtonName
+			pressed: boolean
+			id: string
+			devices: Gamepad[]
+	  }
 	| {type: 'axis'; name: AxisName; value: vec2; id: string}
 	| {type: 'device'; devices: Gamepad[]}
 
@@ -106,8 +112,8 @@ function buttonNameOf(info: GamepadInfo | undefined, index: number): ButtonName 
 }
 
 /** Whether the button called `name` is down on any connected gamepad, as of now. */
-function isButtonDown(name: ButtonName): boolean {
-	return connectedGamepads().some(gamepad => {
+function isButtonDown(name: ButtonName, devices = connectedGamepads()): boolean {
+	return devices.some(gamepad => {
 		const info = infoOf(gamepad)
 		if (info?.ignore) return false
 		return gamepad.buttons.some(
@@ -122,16 +128,17 @@ function events(): Observable<GamepadEvent> {
 
 function createEvents(): Observable<GamepadEvent> {
 	return new Observable<GamepadEvent>(sub => {
-		let prev = new Map<number, Snapshot>()
+		let prev = new Map<string, Snapshot>()
 		let raf = 0
 		let stopped = false
 
-		const scan = () => {
+		const scan = (devices: Gamepad[]) => {
 			return new Map(
-				connectedGamepads().map(
+				devices.map(
 					g =>
 						[
-							g.index,
+							// Another pad can take the same slot between frames.
+							`${g.index}:${g.id}`,
 							{
 								gamepad: g,
 								buttons: g.buttons.map(b => b.pressed),
@@ -145,23 +152,21 @@ function createEvents(): Observable<GamepadEvent> {
 		const tick = () => {
 			if (stopped) return
 
-			const curr = scan()
+			const devices = connectedGamepads()
+			const curr = scan(devices)
 
 			if (
 				curr.size !== prev.size ||
-				[...curr.keys()].some(index => !prev.has(index))
+				[...curr.keys()].some(key => !prev.has(key))
 			) {
-				sub.next({
-					type: 'device',
-					devices: [...curr.values()].map(s => s.gamepad),
-				})
+				sub.next({type: 'device', devices})
 			}
 
-			for (const [index, c] of curr.entries()) {
+			for (const [key, c] of curr.entries()) {
 				const info = infoOf(c.gamepad)
 				if (info?.ignore) continue
 
-				const p = prev.get(index)
+				const p = prev.get(key)
 				if (!p) continue
 
 				for (const [i, pressed] of c.buttons.entries()) {
@@ -172,6 +177,7 @@ function createEvents(): Observable<GamepadEvent> {
 						name: buttonNameOf(info, i),
 						pressed,
 						id: c.gamepad.id,
+						devices,
 					})
 				}
 
@@ -241,10 +247,10 @@ export function button(name: ButtonName): GlyphedObservable<boolean> {
 	const obs = defer(() =>
 		events().pipe(
 			filter(
-				(e): e is Extract<GamepadEvent, {type: 'button'}> =>
-					e.type === 'button' && e.name === name
+				(e): e is Extract<GamepadEvent, {type: 'device' | 'button'}> =>
+					e.type === 'device' || (e.type === 'button' && e.name === name)
 			),
-			map(e => e.pressed),
+			map(e => isButtonDown(name, e.devices)),
 			startWith(isButtonDown(name)),
 			distinctUntilChanged()
 		)
