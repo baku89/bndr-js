@@ -24,9 +24,9 @@ useEventListener(
 onMounted(async () => {
 	const p5 = (await import('p5')).default
 
-	const Bndr = await import('bndr-js')
-	const Operators = await import('bndr-js/operators')
-	const Combinators = await import('bndr-js/combinators')
+	const Bndr = await import('@qnu/io')
+	const Operators = await import('@qnu/io/operators')
+	const Combinators = await import('@qnu/io/combinators')
 
 	new p5(p => {
 		p.setup = () => {

@@ -3,7 +3,7 @@
 ## インストール
 
 ```sh
-npm i bndr-js rxjs
+npm i @qnu/io rxjs
 ```
 
 `rxjs` は peer dependency なので、別途インストールしてください。
@@ -11,7 +11,7 @@ npm i bndr-js rxjs
 ## クイックスタート
 
 ```ts
-import {Pointer} from 'bndr-js'
+import {Pointer} from '@qnu/io'
 
 Pointer.position().subscribe(console.log)
 ```
@@ -22,19 +22,19 @@ Pointer.position().subscribe(console.log)
 
 | subpath | 内容 |
 |---|---|
-| `bndr-js` | `Keyboard`, `Pointer`, `Gamepad`, `Midi` の名前空間（`bndr-js/keyboard` 等としても publish しています） |
-| `bndr-js/operators` | `rising`, `falling`, `lerp`, `tween`, `longPress` — 入力特化の pipeable operator を提供します |
-| `bndr-js/combinators` | `merge`, `combineLatest`, `cascade` — グリフを保持する合流オペレータを提供します |
+| `@qnu/io` | `Keyboard`, `Pointer`, `Gamepad`, `Midi` の名前空間（`@qnu/io/keyboard` 等としても publish しています） |
+| `@qnu/io/operators` | `rising`, `falling`, `lerp`, `tween`, `longPress` — 入力特化の pipeable operator を提供します |
+| `@qnu/io/combinators` | `merge`, `combineLatest`, `cascade` — グリフを保持する合流オペレータを提供します |
 
 それ以外のオペレータ（`map`, `filter`, `throttleTime`, `scan`, `pairwise` など）は、素の RxJS から直接 import してください。
 
 ## コンビネータ
 
-Bndr はユーザー入力ストリームを合流・組み合わせるためのオペレータをいくつか用意しています。`bndr-js/combinators` から提供しているのは次の 3 つです。
+Bndr はユーザー入力ストリームを合流・組み合わせるためのオペレータをいくつか用意しています。`@qnu/io/combinators` から提供しているのは次の 3 つです。
 
 ```ts
-import {merge, combineLatest, cascade} from 'bndr-js/combinators'
-import {rising} from 'bndr-js/operators'
+import {merge, combineLatest, cascade} from '@qnu/io/combinators'
+import {rising} from '@qnu/io/operators'
 
 // いずれかのソースが発行した値を下流に流す（RxJS の merge と同じ動作）
 merge(Keyboard.shortcut('cmd+s'), Gamepad.button('a').pipe(rising()))
@@ -61,17 +61,17 @@ cascade(
 ソースが返す `GlyphedObservable<T>` は、`Observable<T>` に `glyph: Glyphs` プロパティを付加した型です。グリフは「iconify 参照」または「素の文字列リテラル」のいずれかであり、`[⌘, "S"]` のようにアイコンと文字を混在させて表現できます。「`Cmd+S` で保存」のようなツールチップや command palette UI で、入力の見た目をそのまま描画したい場合に利用します。
 
 ```ts
-import {Keyboard} from 'bndr-js'
+import {Keyboard} from '@qnu/io'
 
 const s = Keyboard.shortcut('cmd+s')
 s.glyph // → [{type: 'iconify', icon: 'mdi:apple-keyboard-command'}, 'S']
 ```
 
-グリフは `bndr-js/combinators` のオペレータを通しても保持されます。
+グリフは `@qnu/io/combinators` のオペレータを通しても保持されます。
 
 ```ts
-import {merge} from 'bndr-js/combinators'
-import {rising} from 'bndr-js/operators'
+import {merge} from '@qnu/io/combinators'
+import {rising} from '@qnu/io/operators'
 
 const save = merge(
   Keyboard.shortcut('cmd+s'),
@@ -107,10 +107,10 @@ Midi.all()                   // GlyphedObservable<MIDIData>  生イベント
 
 ## フレームベースのスムージング
 
-`bndr-js/operators` のスムージング系オペレータは、内部で `requestAnimationFrame` ループを回し、上流の emission の合間を補間しながら値を発行します。カーソルトレイルや gamepad 入力のスムージング処理に役立ちます。
+`@qnu/io/operators` のスムージング系オペレータは、内部で `requestAnimationFrame` ループを回し、上流の emission の合間を補間しながら値を発行します。カーソルトレイルや gamepad 入力のスムージング処理に役立ちます。
 
 ```ts
-import {lerp, tween, longPress} from 'bndr-js/operators'
+import {lerp, tween, longPress} from '@qnu/io/operators'
 import {vec2} from 'linearly'
 
 // 各新値に向けて 1 フレームあたり 0.1 のレートで近づける
@@ -132,7 +132,7 @@ Keyboard.pressed('space').pipe(longPress(500))
 Bndr はベクトルや行列をプレーンな 1 次元の数値配列として表現します（`[x, y]` や `[a, b, c, d, tx, ty]` の形）。操作には [Linearly](https://baku89.github.io/linearly) や [gl-matrix](https://glmatrix.net/) を利用してください。
 
 ```ts
-import {Pointer} from 'bndr-js'
+import {Pointer} from '@qnu/io'
 import {map} from 'rxjs'
 import {vec2} from 'linearly'
 

@@ -1,16 +1,16 @@
-# 0.x から 1.0 への移行
+# bndr-js 0.x から @qnu/io への移行
 
-Bndr 1.0 は [RxJS](https://rxjs.dev/) を基盤に作り直したバージョンです。独自の `Emitter` は廃止され、すべてのソースは素の RxJS `Observable` になりました。これにより RxJS の全オペレータが使える反面、0.x の API はそのままでは動きません。このページで旧 API と新 API の対応を示します。
+`@qnu/io` は [RxJS](https://rxjs.dev/) を基盤に作り直したバージョンです。独自の `Emitter` は廃止され、すべてのソースは素の RxJS `Observable` になりました。これにより RxJS の全オペレータが使える反面、0.x の API はそのままでは動きません。このページで旧 API と新 API の対応を示します。
 
 ## 一覧
 
-| 0.x（Emitter ベース） | 1.0（RxJS ベース） |
+| 0.x（Emitter ベース） | `@qnu/io`（RxJS ベース） |
 |---|---|
 | `Bndr.pointer(el).position()` | `Pointer.position(el)` |
 | `emitter.on(cb)` | `observable.subscribe(cb)` |
 | `Bndr.createScope(fn)` → disposer | RxJS `Subscription`（`.unsubscribe()`） |
 | `emitter.map(f).filter(g)` | `observable.pipe(map(f), filter(g))` |
-| `Bndr.combine(a, b)` | `bndr-js/combinators` の `merge(a, b)` |
+| `Bndr.combine(a, b)` | `@qnu/io/combinators` の `merge(a, b)` |
 | `keyboard.hotkey('cmd+s')` | `Keyboard.shortcut('cmd+s')` |
 | `emitter.icon` / `IconSequence` | `observable.glyph` / `Glyphs` |
 
@@ -19,12 +19,12 @@ Bndr 1.0 は [RxJS](https://rxjs.dev/) を基盤に作り直したバージョ�
 `rxjs` は peer dependency になりました。Bndr と一緒にインストールしてください。
 
 ```sh
-npm i bndr-js@^1 rxjs
+npm i @qnu/io rxjs
 ```
 
 ## デバイスオブジェクト → 名前空間
 
-0.x はファクトリ関数がステートフルなデバイスオブジェクトを返し、そのメソッドを呼ぶ形でした。1.0 はデバイスごとの名前空間を公開し、各メンバーは対象を第一引数に取る関数です。
+0.x はファクトリ関数がステートフルなデバイスオブジェクトを返し、そのメソッドを呼ぶ形でした。`@qnu/io` はデバイスごとの名前空間を公開し、各メンバーは対象を第一引数に取る関数です。
 
 ```ts
 // 0.x
@@ -33,8 +33,8 @@ const pointer = Bndr.pointer(el)
 pointer.position({coordinate: 'offset'})
 pointer.left.pressed({pointerCapture: true})
 
-// 1.0
-import {Pointer} from 'bndr-js'
+// @qnu/io
+import {Pointer} from '@qnu/io'
 Pointer.position(el, {coordinate: 'offset'})
 Pointer.pressed(el, {button: 'left', pointerCapture: true})
 ```
@@ -52,7 +52,7 @@ const dispose = Bndr.createScope(() => {
 })
 // 後で: dispose()
 
-// 1.0
+// @qnu/io
 import {Subscription} from 'rxjs'
 const scope = new Subscription()
 scope.add(Pointer.position(el).subscribe(onMove))
@@ -63,7 +63,7 @@ scope.add(Pointer.position(el).subscribe(onMove))
 
 旧 `Emitter` のメソッドの多くは標準 RxJS オペレータに対応します。`rxjs` から import してください。
 
-| 0.x メソッド | 1.0 の対応 |
+| 0.x メソッド | `@qnu/io` の対応 |
 |---|---|
 | `.map(f)` | `map(f)` |
 | `.filter(g)` | `filter(g)` |
@@ -77,26 +77,26 @@ scope.add(Pointer.position(el).subscribe(onMove))
 | `.delay(ms)` | `delay(ms)` |
 | `.trail(n)` | `bufferCount(n, 1)` |
 | `.log()` | `tap(console.log)` |
-| `.down()` | `bndr-js/operators` の `rising()` |
-| `.up()` | `bndr-js/operators` の `falling()` |
-| `.lerp(...)` | `bndr-js/operators` の `lerp(...)` |
-| `.tween(...)` | `bndr-js/operators` の `tween(...)` |
-| `.longPress(ms)` | `bndr-js/operators` の `longPress(ms)` |
+| `.down()` | `@qnu/io/operators` の `rising()` |
+| `.up()` | `@qnu/io/operators` の `falling()` |
+| `.lerp(...)` | `@qnu/io/operators` の `lerp(...)` |
+| `.tween(...)` | `@qnu/io/operators` の `tween(...)` |
+| `.longPress(ms)` | `@qnu/io/operators` の `longPress(ms)` |
 
-入力特化のオペレータ（`rising`, `falling`, `lerp`, `tween`, `longPress`）だけが `bndr-js/operators` にあります。それ以外は素の RxJS です。
+入力特化のオペレータ（`rising`, `falling`, `lerp`, `tween`, `longPress`）だけが `@qnu/io/operators` にあります。それ以外は素の RxJS です。
 
 ```ts
 // 0.x
 Bndr.gamepad().button('a').down().on(jump)
 
-// 1.0
-import {rising} from 'bndr-js/operators'
+// @qnu/io
+import {rising} from '@qnu/io/operators'
 Gamepad.button('a').pipe(rising()).subscribe(jump)
 ```
 
 ## コンビネータ
 
-| 0.x | 1.0（`bndr-js/combinators` から） |
+| 0.x | `@qnu/io/combinators` |
 |---|---|
 | `Bndr.combine(a, b)` | `merge(a, b)` |
 | `Bndr.tuple(a, b)` | `combineLatest([a, b])` |
@@ -104,7 +104,7 @@ Gamepad.button('a').pipe(rising()).subscribe(jump)
 | `Bndr.and(a, b)` | `combineLatest([a, b]).pipe(map(xs => xs.every(Boolean)))` |
 | `Bndr.or(a, b)` | `combineLatest([a, b]).pipe(map(xs => xs.some(Boolean)))` |
 
-`bndr-js/combinators` の `merge` / `combineLatest` は、同名の RxJS エクスポートをグリフ保持つきで置き換えるドロップイン版です。`and` / `or` は廃止したので、上記のように `combineLatest` から合成してください。
+`@qnu/io/combinators` の `merge` / `combineLatest` は、同名の RxJS エクスポートをグリフ保持つきで置き換えるドロップイン版です。`and` / `or` は廃止したので、上記のように `combineLatest` から合成してください。
 
 ## 直接の対応がない 2 つのパターン
 
@@ -116,7 +116,7 @@ Gamepad.button('a').pipe(rising()).subscribe(jump)
 // 0.x: alt を押していない間だけ scroll を通す
 scroll.map(vec2.negate).while(altPressed.not(), false)
 
-// 1.0
+// @qnu/io
 import {filter, map, startWith, withLatestFrom} from 'rxjs'
 
 // `Keyboard.pressed` はキーイベント時しか発行しないので `false` で seed する
@@ -137,7 +137,7 @@ scroll.pipe(
 const origin = position.stash(trigger)
 origin.value
 
-// 1.0
+// @qnu/io
 import {BehaviorSubject, withLatestFrom} from 'rxjs'
 import {vec2} from 'linearly'
 
@@ -172,9 +172,9 @@ modalEl.addEventListener('keydown', e => {
 const bind = keyboard.hotkey('cmd+s')
 bind.icon // IconSequence
 
-// 1.0
+// @qnu/io
 const bind = Keyboard.shortcut('cmd+s')
 bind.glyph // Glyphs
 ```
 
-形は変わりません。`Glyphs` は iconify 参照（`{type: 'iconify', icon: string}`）かテキストリテラルの配列です。グリフは任意の RxJS オペレータを `pipe()` した時点で落ちますが、`bndr-js/combinators`（`merge`, `combineLatest`, `cascade`）と edge オペレータ（`rising`, `falling`）は、ソースと同じ入力を指すためグリフを保持します。
+形は変わりません。`Glyphs` は iconify 参照（`{type: 'iconify', icon: string}`）かテキストリテラルの配列です。グリフは任意の RxJS オペレータを `pipe()` した時点で落ちますが、`@qnu/io/combinators`（`merge`, `combineLatest`, `cascade`）と edge オペレータ（`rising`, `falling`）は、ソースと同じ入力を指すためグリフを保持します。

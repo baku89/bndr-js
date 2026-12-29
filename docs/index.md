@@ -4,12 +4,12 @@ home: true
 
 <div class="badges">
 	<p>
-		<a href="https://www.npmjs.org/package/bndr-js">
-			<img src="https://img.shields.io/npm/v/bndr-js.svg?style=flat-square" alt="npm version">
+		<a href="https://www.npmjs.org/package/@qnu/io">
+			<img src="https://img.shields.io/npm/v/@qnu/io.svg?style=flat-square" alt="npm version">
 		</a>
 		&nbsp;
 		<a href="http://spdx.org/licenses/MIT">
-			<img src="https://img.shields.io/npm/l/bndr-js.svg?style=flat-square" alt="npm license">
+			<img src="https://img.shields.io/npm/l/@qnu/io.svg?style=flat-square" alt="npm license">
 		</a>
 	</p>
 </div>

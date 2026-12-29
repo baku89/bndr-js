@@ -1,16 +1,16 @@
-# Migrating from 0.x to 1.0
+# Migrating from bndr-js 0.x to @qnu/io
 
-Bndr 1.0 is a ground-up rebuild on top of [RxJS](https://rxjs.dev/). The old custom `Emitter` is gone; every source is now a plain RxJS `Observable`. This unlocks the entire RxJS operator ecosystem, but it means the 0.x API does not carry over directly. This page maps the old API onto the new one.
+`@qnu/io` is a ground-up rebuild on top of [RxJS](https://rxjs.dev/). The old custom `Emitter` is gone; every source is now a plain RxJS `Observable`. This unlocks the entire RxJS operator ecosystem, but it means the 0.x API does not carry over directly. This page maps the old API onto the new one.
 
 ## At a glance
 
-| 0.x (Emitter-based) | 1.0 (RxJS-based) |
+| 0.x (Emitter-based) | `@qnu/io` (RxJS-based) |
 |---|---|
 | `Bndr.pointer(el).position()` | `Pointer.position(el)` |
 | `emitter.on(cb)` | `observable.subscribe(cb)` |
 | `Bndr.createScope(fn)` → disposer | RxJS `Subscription` (`.unsubscribe()`) |
 | `emitter.map(f).filter(g)` | `observable.pipe(map(f), filter(g))` |
-| `Bndr.combine(a, b)` | `merge(a, b)` from `bndr-js/combinators` |
+| `Bndr.combine(a, b)` | `merge(a, b)` from `@qnu/io/combinators` |
 | `keyboard.hotkey('cmd+s')` | `Keyboard.shortcut('cmd+s')` |
 | `emitter.icon` / `IconSequence` | `observable.glyph` / `Glyphs` |
 
@@ -19,12 +19,12 @@ Bndr 1.0 is a ground-up rebuild on top of [RxJS](https://rxjs.dev/). The old cus
 `rxjs` is now a peer dependency — install it alongside Bndr.
 
 ```sh
-npm i bndr-js@^1 rxjs
+npm i @qnu/io rxjs
 ```
 
 ## Namespaces instead of device objects
 
-0.x exposed factory functions that returned stateful device objects you called methods on. 1.0 exposes a namespace per device, and each member is a free function taking the target as its first argument.
+0.x exposed factory functions that returned stateful device objects you called methods on. `@qnu/io` exposes a namespace per device, and each member is a free function taking the target as its first argument.
 
 ```ts
 // 0.x
@@ -33,8 +33,8 @@ const pointer = Bndr.pointer(el)
 pointer.position({coordinate: 'offset'})
 pointer.left.pressed({pointerCapture: true})
 
-// 1.0
-import {Pointer} from 'bndr-js'
+// @qnu/io
+import {Pointer} from '@qnu/io'
 Pointer.position(el, {coordinate: 'offset'})
 Pointer.pressed(el, {button: 'left', pointerCapture: true})
 ```
@@ -52,7 +52,7 @@ const dispose = Bndr.createScope(() => {
 })
 // later: dispose()
 
-// 1.0
+// @qnu/io
 import {Subscription} from 'rxjs'
 const scope = new Subscription()
 scope.add(Pointer.position(el).subscribe(onMove))
@@ -63,7 +63,7 @@ scope.add(Pointer.position(el).subscribe(onMove))
 
 Most of the old `Emitter` methods map onto standard RxJS operators. Import them from `rxjs`.
 
-| 0.x method | 1.0 equivalent |
+| 0.x method | `@qnu/io` equivalent |
 |---|---|
 | `.map(f)` | `map(f)` |
 | `.filter(g)` | `filter(g)` |
@@ -77,26 +77,26 @@ Most of the old `Emitter` methods map onto standard RxJS operators. Import them 
 | `.delay(ms)` | `delay(ms)` |
 | `.trail(n)` | `bufferCount(n, 1)` |
 | `.log()` | `tap(console.log)` |
-| `.down()` | `rising()` from `bndr-js/operators` |
-| `.up()` | `falling()` from `bndr-js/operators` |
-| `.lerp(...)` | `lerp(...)` from `bndr-js/operators` |
-| `.tween(...)` | `tween(...)` from `bndr-js/operators` |
-| `.longPress(ms)` | `longPress(ms)` from `bndr-js/operators` |
+| `.down()` | `rising()` from `@qnu/io/operators` |
+| `.up()` | `falling()` from `@qnu/io/operators` |
+| `.lerp(...)` | `lerp(...)` from `@qnu/io/operators` |
+| `.tween(...)` | `tween(...)` from `@qnu/io/operators` |
+| `.longPress(ms)` | `longPress(ms)` from `@qnu/io/operators` |
 
-Only the input-specific operators (`rising`, `falling`, `lerp`, `tween`, `longPress`) live in `bndr-js/operators`. Everything else is plain RxJS.
+Only the input-specific operators (`rising`, `falling`, `lerp`, `tween`, `longPress`) live in `@qnu/io/operators`. Everything else is plain RxJS.
 
 ```ts
 // 0.x
 Bndr.gamepad().button('a').down().on(jump)
 
-// 1.0
-import {rising} from 'bndr-js/operators'
+// @qnu/io
+import {rising} from '@qnu/io/operators'
 Gamepad.button('a').pipe(rising()).subscribe(jump)
 ```
 
 ## Combinators
 
-| 0.x | 1.0 (from `bndr-js/combinators`) |
+| 0.x | `@qnu/io/combinators` |
 |---|---|
 | `Bndr.combine(a, b)` | `merge(a, b)` |
 | `Bndr.tuple(a, b)` | `combineLatest([a, b])` |
@@ -104,7 +104,7 @@ Gamepad.button('a').pipe(rising()).subscribe(jump)
 | `Bndr.and(a, b)` | `combineLatest([a, b]).pipe(map(xs => xs.every(Boolean)))` |
 | `Bndr.or(a, b)` | `combineLatest([a, b]).pipe(map(xs => xs.some(Boolean)))` |
 
-`merge` / `combineLatest` from `bndr-js/combinators` are glyph-preserving drop-ins for the same-named RxJS exports. `and` / `or` were dropped — compose them from `combineLatest` as above.
+`merge` / `combineLatest` from `@qnu/io/combinators` are glyph-preserving drop-ins for the same-named RxJS exports. `and` / `or` were dropped — compose them from `combineLatest` as above.
 
 ## Two patterns that read differently
 
@@ -114,8 +114,8 @@ Gamepad.button('a').pipe(rising()).subscribe(jump)
 // 0.x: pass scroll through only while alt is NOT pressed
 scroll.map(vec2.negate).while(altPressed.not(), false)
 
-// 1.0
-import {gate} from 'bndr-js/operators'
+// @qnu/io
+import {gate} from '@qnu/io/operators'
 import {map} from 'rxjs'
 
 scroll.pipe(
@@ -133,7 +133,7 @@ Held states (`Keyboard.pressed`, `Pointer.pressed`, `Gamepad.button`, …) tell 
 const origin = position.stash(trigger)
 origin.value
 
-// 1.0
+// @qnu/io
 import {BehaviorSubject, withLatestFrom} from 'rxjs'
 import {vec2} from 'linearly'
 
@@ -189,9 +189,9 @@ The visual metadata attached to a source was called an `icon` (`IconSequence`). 
 const bind = keyboard.hotkey('cmd+s')
 bind.icon // IconSequence
 
-// 1.0
+// @qnu/io
 const bind = Keyboard.shortcut('cmd+s')
 bind.glyph // Glyphs
 ```
 
-The shape is unchanged: a `Glyphs` is an array of either iconify references (`{type: 'iconify', icon: string}`) or plain text literals. The glyph is dropped the moment you `pipe()` through an arbitrary RxJS operator — but it survives the `bndr-js/combinators` (`merge`, `combineLatest`, `cascade`) and the edge operators (`rising`, `falling`), which describe the same input as their source.
+The shape is unchanged: a `Glyphs` is an array of either iconify references (`{type: 'iconify', icon: string}`) or plain text literals. The glyph is dropped the moment you `pipe()` through an arbitrary RxJS operator — but it survives the `@qnu/io/combinators` (`merge`, `combineLatest`, `cascade`) and the edge operators (`rising`, `falling`), which describe the same input as their source.

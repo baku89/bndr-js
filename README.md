@@ -10,11 +10,11 @@
 <a href="https://baku89.github.io/bndr-js/">Doc</a> ⌇ <a href="https://baku89.github.io/bndr-js/sandbox">Sandbox</a> ⌇ <a href="https://baku89.github.io/bndr-js/api/">API</a> ⌇ <a href="https://github.com/sponsors/baku89">Become a Sponsor</a>
 
 <p>
-  <a href="https://www.npmjs.org/package/bndr-js">
-    <img src="https://img.shields.io/npm/v/bndr-js.svg?style=flat-square" alt="npm version">
+  <a href="https://www.npmjs.org/package/@qnu/io">
+    <img src="https://img.shields.io/npm/v/@qnu/io.svg?style=flat-square" alt="npm version">
   </a>
   <a href="http://spdx.org/licenses/MIT">
-    <img src="https://img.shields.io/npm/l/bndr-js.svg?style=flat-square" alt="npm licence">
+    <img src="https://img.shields.io/npm/l/@qnu/io.svg?style=flat-square" alt="npm licence">
   </a>
 </p>
 
@@ -37,7 +37,7 @@ Potential use cases:
 ## Install
 
 ```sh
-npm install bndr-js rxjs
+npm install @qnu/io rxjs
 ```
 
 `rxjs` is a peer dependency — install it alongside.
@@ -45,9 +45,9 @@ npm install bndr-js rxjs
 ## Example
 
 ```ts
-import {Keyboard, Pointer, Gamepad, Midi} from 'bndr-js'
-import {merge, cascade} from 'bndr-js/combinators'
-import {rising, lerp} from 'bndr-js/operators'
+import {Keyboard, Pointer, Gamepad, Midi} from '@qnu/io'
+import {merge, cascade} from '@qnu/io/combinators'
+import {rising, lerp} from '@qnu/io/operators'
 import {throttleTime} from 'rxjs'
 import {vec2} from 'linearly'
 
@@ -91,8 +91,8 @@ Keyboard.shortcut('cmd+s')
 A source is either a **state** (`Keyboard.pressed`, `Keyboard.held`, `Pointer.pressed`, `Pointer.pointerCount`, `Gamepad.button`, `Gamepad.devices`, `Midi.pressed`) or an **event** (`Keyboard.shortcut`, `Pointer.down`, `Midi.noteOn`, …). A state tells each subscriber how it stands right when it subscribes, then each change, so anything gated by it works from the start — and again after resubscribing, as on a hot reload. `rising()` and `falling()` turn a state into events, and take the first value only as where it starts: a key already held when you subscribe does not count as pressed.
 
 ```ts
-import {autoRepeat, gate, multiPress, rising, toggle} from 'bndr-js/operators'
-import {sequence} from 'bndr-js/combinators'
+import {autoRepeat, gate, multiPress, rising, toggle} from '@qnu/io/operators'
+import {sequence} from '@qnu/io/combinators'
 
 // Pan with the wheel, unless Option is held.
 Pointer.scroll().pipe(gate(Keyboard.pressed('option'), {invert: true}))
@@ -122,14 +122,14 @@ Shortcuts match the set of held keys exactly, so the keyboard repairs that set w
 Each device and operator group is also published as a subpath, so bundlers can drop unused devices entirely:
 
 ```ts
-import * as Keyboard from 'bndr-js/keyboard'
-import {lerp} from 'bndr-js/operators'
-import {merge} from 'bndr-js/combinators'
+import * as Keyboard from '@qnu/io/keyboard'
+import {lerp} from '@qnu/io/operators'
+import {merge} from '@qnu/io/combinators'
 ```
 
 ## Glyph metadata
 
-Sources return a `GlyphedObservable<T>` — an `Observable<T>` with a `glyph: Glyphs` property describing the input visually. Each glyph is either an iconify reference or a text literal, so a sequence like `[⌘, "S"]` can mix iconography with letter characters. Useful for "press cmd+S to save" tooltips and command palettes. Once you `pipe()` through arbitrary RxJS operators, the glyph is dropped and the result is a plain `Observable`. The input-specific operators in `bndr-js/operators` (`rising`, `falling`, `toggle`, `gate`, `longPress`, `autoRepeat`, `multiPress`) describe the same input as their source, so they keep its glyph. The glyph-aware combinators in `bndr-js/combinators` (`merge`, `combineLatest`, `cascade`, `sequence`) join the glyphs of their inputs and shadow the same-named RxJS exports when both are imported. `Keyboard.glyph('cmd+s')` and `Gamepad.glyph('a')` give the glyphs without subscribing to anything.
+Sources return a `GlyphedObservable<T>` — an `Observable<T>` with a `glyph: Glyphs` property describing the input visually. Each glyph is either an iconify reference or a text literal, so a sequence like `[⌘, "S"]` can mix iconography with letter characters. Useful for "press cmd+S to save" tooltips and command palettes. Once you `pipe()` through arbitrary RxJS operators, the glyph is dropped and the result is a plain `Observable`. The input-specific operators in `@qnu/io/operators` (`rising`, `falling`, `toggle`, `gate`, `longPress`, `autoRepeat`, `multiPress`) describe the same input as their source, so they keep its glyph. The glyph-aware combinators in `@qnu/io/combinators` (`merge`, `combineLatest`, `cascade`, `sequence`) join the glyphs of their inputs and shadow the same-named RxJS exports when both are imported. `Keyboard.glyph('cmd+s')` and `Gamepad.glyph('a')` give the glyphs without subscribing to anything.
 
 ```ts
 const s = Keyboard.shortcut('cmd+s')

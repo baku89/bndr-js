@@ -11,7 +11,7 @@ export interface EventOptions {
 	stopPropagation?: boolean
 }
 
-const REGISTRY = Symbol.for('bndr-js')
+const REGISTRY = Symbol.for('@qnu/io')
 
 /**
  * One value per page under `name`, however many copies of this library are

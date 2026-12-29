@@ -16,7 +16,7 @@ export default defineUserConfig({
 	title: 'Bndr',
 	base: '/bndr-js/',
 	alias: {
-		'bndr-js': path.resolve(__dirname, '../../src'),
+		'@qnu/io': path.resolve(__dirname, '../../src'),
 	},
 	head: [
 		['link', {rel: 'icon', href: './logo.svg'}],
@@ -88,7 +88,7 @@ export default defineUserConfig({
 			resolve: {
 				alias: [
 					{
-						find: 'bndr-js',
+						find: '@qnu/io',
 						replacement: fileURLToPath(new URL('../../src', import.meta.url)),
 					},
 				],

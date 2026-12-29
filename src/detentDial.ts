@@ -9,7 +9,7 @@
  *
  * ```ts
  * import {DetentDial as Device, params, WebSerialTransport} from 'detent-dial'
- * import {DetentDial} from 'bndr-js'
+ * import {DetentDial} from '@qnu/io'
  *
  * const device = new Device()
  * await device.connect(await WebSerialTransport.request())

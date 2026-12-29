@@ -96,7 +96,7 @@ const MODIFIER_OF_CODE: Record<string, keyof Mods> = {
  */
 export function installDom({userAgent = 'Macintosh'} = {}): Dom {
 	vi.resetModules()
-	delete (globalThis as Record<symbol, unknown>)[Symbol.for('bndr-js')]
+	delete (globalThis as Record<symbol, unknown>)[Symbol.for('@qnu/io')]
 
 	const window = new EventTarget()
 	const elements = new Map<string, FakeElement>()

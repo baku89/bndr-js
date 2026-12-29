@@ -2,7 +2,7 @@
 	"extends": "../tsconfig.json",
 	"compilerOptions": {
 		"paths": {
-			"bndr-js": ["./src/index.ts"]
+			"@qnu/io": ["./src/index.ts"]
 		}
 	},
 	"include": ["./**/*.vue", "./**/*.ts"],
