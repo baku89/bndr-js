@@ -100,7 +100,7 @@
 	},
 	"dependencies": {
 		"case": "^1.6.3",
-		"linearly": "^0.39.0",
+		"linearly": "^0.39.1",
 		"lodash-es": "^4.17.21"
 	}
 }

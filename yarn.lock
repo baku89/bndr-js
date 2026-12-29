@@ -3100,10 +3100,10 @@ lilconfig@^3.0.0:
   resolved "https://registry.npmjs.org/lilconfig/-/lilconfig-3.1.0.tgz"
   integrity sha512-p3cz0JV5vw/XeouBU3Ldnp+ZkBjE+n8ydJ4mcwBrOiXXPqNlrzGBqWs9X4MWF7f+iKUBu794Y8Hh8yawiJbCjw==
 
-linearly@^0.39.0:
-  version "0.39.0"
-  resolved "https://registry.yarnpkg.com/linearly/-/linearly-0.39.0.tgz#83aa2696ce0d4f55f89ef963cd9d2eab77eea21b"
-  integrity sha512-hX/6I3ZC1Kotb9PYIAyRDsfc+2wegHeOU4WHCAmJ+qSHxwA5leDRSz9VdUt/zhzmUVst3mvprB57+gTyhOOeTw==
+linearly@^0.39.1:
+  version "0.39.1"
+  resolved "https://registry.yarnpkg.com/linearly/-/linearly-0.39.1.tgz#67aeb6c337a2443e66b9cacb5dbaf04a37e9ad81"
+  integrity sha512-45oN1rbbyeNirNvK3mR7LLRejQvifevtaGF5UA2F7PmGtrJ08Gsu7lYr0E4UD7zekEkHbIzePyww4XRj5ySiwQ==
 
 linkify-it@^5.0.0:
   version "5.0.0"
