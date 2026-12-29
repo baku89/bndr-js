@@ -95,7 +95,7 @@ Keyboard.keydown('a')        // GlyphedObservable<void>      bang per keydown
 Keyboard.shortcut('cmd+s')   // GlyphedObservable<void>      bang on chord
 Keyboard.pressedKeys()       // Observable<ReadonlySet<string>>  keys held, as they change
 
-Gamepad.axis(0)              // GlyphedObservable<vec2>      analog stick
+Gamepad.axis('left')         // GlyphedObservable<vec2>      analog stick
 Gamepad.button('a')          // GlyphedObservable<boolean>   button held
 Gamepad.connected()          // GlyphedObservable<boolean>   any pad connected
 

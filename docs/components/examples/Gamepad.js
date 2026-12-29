@@ -3,7 +3,7 @@ const center = [p.width / 2, p.height / 2]
 // `scan` doesn't replay its seed and `combineLatest` waits for every source,
 // so `startWith` seeds an initial emission — otherwise nothing draws until
 // both a stick and a button have been actuated.
-const pos = Gamepad.axis(0).pipe(
+const pos = Gamepad.axis('left').pipe(
 	map(v => vec2.scale(v, 10)),
 	scan(vec2.add, center),
 	startWith(center)

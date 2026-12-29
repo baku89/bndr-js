@@ -70,7 +70,7 @@ Midi.controlChange(0, 7).subscribe(v => console.log('CC 7: %d', v))
 Midi.noteOn(0, 60).subscribe(({velocity}) => console.log('C4: %d', velocity))
 
 // Gamepad analog stick.
-Gamepad.axis(0).subscribe(([x, y]) => console.log('Axis 0: [%f, %f]', x, y))
+Gamepad.axis('left').subscribe(([x, y]) => console.log('Left stick: [%f, %f]', x, y))
 
 // Mix bang sources, preserving the glyph metadata for visualization UIs.
 merge(Keyboard.shortcut('cmd+s'), Gamepad.button('a').pipe(rising())).subscribe(save)

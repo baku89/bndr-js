@@ -95,7 +95,7 @@ Keyboard.pressed('a')        // GlyphedObservable<boolean>   キーが押され�
 Keyboard.keydown('a')        // GlyphedObservable<void>      keydown のたびに bang
 Keyboard.shortcut('cmd+s')   // GlyphedObservable<void>      chord 確定で bang
 
-Gamepad.axis(0)              // GlyphedObservable<vec2>      アナログスティック
+Gamepad.axis('left')         // GlyphedObservable<vec2>      アナログスティック
 Gamepad.button('a')          // GlyphedObservable<boolean>   ボタンが押されているか
 Gamepad.connected()          // GlyphedObservable<boolean>   いずれかのパッドが接続済みか
 
