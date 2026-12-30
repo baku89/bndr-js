@@ -321,7 +321,7 @@ function createKeyboard(): Keyboard {
 			if (isEditable(e.target)) return
 			// A closer/earlier handler (e.g. a modal listening in the capture
 			// phase) may have already claimed this key by calling
-			// `preventDefault()`. Bndr listens on `window` in the bubble phase,
+			// `preventDefault()`. This listens on `window` in the bubble phase,
 			// so by now `defaultPrevented` reflects that — yield the key to them.
 			const told = !isPhantom(e) && !e.defaultPrevented
 			reconcileModifiers(e, told ? key : undefined)

@@ -30,7 +30,7 @@ Pointer.position().subscribe(console.log)
 
 ## コンビネータ
 
-Bndr はユーザー入力ストリームを合流・組み合わせるためのオペレータをいくつか用意しています。`@qnu/io/combinators` から提供しているのは次の 3 つです。
+@qnu/io はユーザー入力ストリームを合流・組み合わせるためのオペレータをいくつか用意しています。`@qnu/io/combinators` から提供しているのは次の 3 つです。
 
 ```ts
 import {merge, combineLatest, cascade} from '@qnu/io/combinators'
@@ -52,7 +52,7 @@ cascade(
 
 `merge` と `combineLatest` は、同名の RxJS export を置き換える形で動作します。挙動はまったく同じで、加えて入力のグリフを連結して保持します（詳細は次節で扱います）。両方を import した場合は、グリフを保持する版が優先されます。
 
-`cascade` は格闘ゲームのコマンド（↓→↘+パンチ）、Plover 的な順次ジェスチャ、ペダルとキーの組み合わせなど、**順序を持った保持状態の検出** 用に使います。RxJS には対応するオペレータがないので、Bndr が独自に提供しています。
+`cascade` は格闘ゲームのコマンド（↓→↘+パンチ）、Plover 的な順次ジェスチャ、ペダルとキーの組み合わせなど、**順序を持った保持状態の検出** 用に使います。RxJS には対応するオペレータがないので、@qnu/io が独自に提供しています。
 
 > **注意**: 修飾キー付きキーボードショートカット（`Cmd+S` や `Ctrl+Shift+P` など）には絶対に使わないでください。これらは `Keyboard.shortcut('cmd+shift+p')` を使うのが正解です。専用関数は macOS の Cmd swallow、focus 喪失、プラットフォーム固有のキー正規化を内部で処理しますが、cascade で同等のことを組もうとするとこれらの処理がすべて欠落します。
 
@@ -129,7 +129,7 @@ Keyboard.pressed('space').pipe(longPress(500))
 
 ## ベクトルを扱う
 
-Bndr はベクトルや行列をプレーンな 1 次元の数値配列として表現します（`[x, y]` や `[a, b, c, d, tx, ty]` の形）。操作には [Linearly](https://baku89.github.io/linearly) や [gl-matrix](https://glmatrix.net/) を利用してください。
+@qnu/io はベクトルや行列をプレーンな 1 次元の数値配列として表現します（`[x, y]` や `[a, b, c, d, tx, ty]` の形）。操作には [Linearly](https://baku89.github.io/linearly) や [gl-matrix](https://glmatrix.net/) を利用してください。
 
 ```ts
 import {Pointer} from '@qnu/io'

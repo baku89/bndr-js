@@ -24,7 +24,7 @@ useEventListener(
 onMounted(async () => {
 	const p5 = (await import('p5')).default
 
-	const Bndr = await import('@qnu/io')
+	const IO = await import('@qnu/io')
 	const Operators = await import('@qnu/io/operators')
 	const Combinators = await import('@qnu/io/combinators')
 
@@ -57,7 +57,7 @@ onMounted(async () => {
 			}
 
 			const context = {
-				...Bndr,
+				...IO,
 				...Operators,
 				...rxjs,
 				...Combinators,
@@ -90,7 +90,7 @@ useEventListener('resize', () => {
 })
 
 const code = useLocalStorage(
-	'com.baku89.bndr-js.playground.code',
+	'com.baku89.qnu-io.playground.code',
 
 	Examples.get('Pointer')!
 )

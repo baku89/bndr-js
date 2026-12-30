@@ -13,7 +13,7 @@ const monacoEditorPluginDefault = (monacoEditorPlugin as any).default as (
 ) => any
 
 export default defineUserConfig({
-	title: 'Bndr',
+	title: '@qnu/io',
 	base: '/bndr-js/',
 	alias: {
 		'@qnu/io': path.resolve(__dirname, '../../src'),
@@ -66,13 +66,13 @@ export default defineUserConfig({
 	locales: {
 		'/': {
 			lang: 'English',
-			title: 'Bndr',
+			title: '@qnu/io',
 			description:
 				'RxJS-based composable user-input streams from keyboards, pointers, gamepads, and MIDI',
 		},
 		'/ja/': {
 			lang: '日本語',
-			title: 'Bndr',
+			title: '@qnu/io',
 			description:
 				'キーボード・ポインター・ゲームパッド・MIDIなど様々な入力デバイスのストリームを RxJS で合成するライブラリ',
 		},

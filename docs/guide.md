@@ -134,7 +134,7 @@ Keyboard.pressed('space').pipe(longPress(500))
 
 ## Working with vectors
 
-Bndr represents vectors and matrices as plain 1D arrays of numbers (`[x, y]`, `[a, b, c, d, tx, ty]`). Manipulate them with [Linearly](https://baku89.github.io/linearly) or [gl-matrix](https://glmatrix.net/).
+@qnu/io represents vectors and matrices as plain 1D arrays of numbers (`[x, y]`, `[a, b, c, d, tx, ty]`). Manipulate them with [Linearly](https://baku89.github.io/linearly) or [gl-matrix](https://glmatrix.net/).
 
 ```ts
 import {Pointer} from '@qnu/io'
