@@ -1,6 +1,6 @@
 {
 	"name": "@qnu/io",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "RxJS-based composable user input streams (keyboard, pointer, gamepad, MIDI) with glyph metadata",
 	"type": "module",
 	"main": "lib/index.js",
